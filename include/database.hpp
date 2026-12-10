@@ -4,6 +4,7 @@
 #include "student.hpp"
 #include <pqxx/pqxx>
 #include <vector>
+#include <string>
 
 class Database {
 private:

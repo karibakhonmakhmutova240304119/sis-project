@@ -1,123 +1,122 @@
 #include "database.hpp"
+#include "student.hpp"
 #include <iostream>
-#include <limits>
 #include <string>
+#include <regex>
+#include <map>
+#include <cstdlib>
 
-void showMenu() {
-    std::cout << "\n===== STUDENT INFORMATION SYSTEM =====\n";
-    std::cout << "1. Add student\n";
-    std::cout << "2. List students\n";
-    std::cout << "3. Update student\n";
-    std::cout << "4. Delete student\n";
-    std::cout << "0. Exit\n";
-    std::cout << "Choose: ";
+static bool isValidEmail(const std::string& email) {
+    const std::regex pattern(R"([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})");
+    return std::regex_match(email, pattern);
 }
 
-int main() {
-    try {
-        const char* host = std::getenv("DB_HOST");
-        const char* user = std::getenv("POSTGRES_USER");
-        const char* password = std::getenv("POSTGRES_PASSWORD");
-        const char* database = std::getenv("POSTGRES_DB");
-
-        std::string connectionString =
-            "host=" + std::string(host ? host : "localhost") +
-            " user=" + std::string(user ? user : "sis_user") +
-            " password=" + std::string(password ? password : "change_me") +
-            " dbname=" + std::string(database ? database : "sis_db");
-
-        Database db(connectionString);
-        int choice;
-
-        do {
-            showMenu();
-
-            if (!(std::cin >> choice)) {
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cout << "Invalid input.\n";
-                continue;
-            }
-
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-            try {
-                if (choice == 1) {
-                    Student student{};
-                    std::cout << "Name: ";
-                    std::getline(std::cin, student.name);
-                    std::cout << "Email: ";
-                    std::getline(std::cin, student.email);
-                    std::cout << "Major: ";
-                    std::getline(std::cin, student.major);
-
-                    if (student.name.empty() || student.email.empty() ||
-                        student.major.empty()) {
-                        std::cout << "All fields are required.\n";
-                        continue;
-                    }
-
-                    db.addStudent(student);
-                    std::cout << "Student added.\n";
-                }
-                else if (choice == 2) {
-                    auto students = db.getStudents();
-
-                    for (const auto& student : students) {
-                        std::cout << student.id << " | "
-                                  << student.name << " | "
-                                  << student.email << " | "
-                                  << student.major << '\n';
-                    }
-
-                    if (students.empty()) {
-                        std::cout << "No students found.\n";
-                    }
-                }
-                else if (choice == 3) {
-                    Student student{};
-                    std::cout << "Student ID: ";
-                    std::cin >> student.id;
-                    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-                    std::cout << "New name: ";
-                    std::getline(std::cin, student.name);
-                    std::cout << "New email: ";
-                    std::getline(std::cin, student.email);
-                    std::cout << "New major: ";
-                    std::getline(std::cin, student.major);
-
-                    if (student.name.empty() || student.email.empty() ||
-                        student.major.empty()) {
-                        std::cout << "All fields are required.\n";
-                        continue;
-                    }
-
-                    db.updateStudent(student);
-                    std::cout << "Student updated.\n";
-                }
-                else if (choice == 4) {
-                    int id;
-                    std::cout << "Student ID: ";
-                    std::cin >> id;
-                    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-                    db.deleteStudent(id);
-                    std::cout << "Student deleted.\n";
-                }
-                else if (choice != 0) {
-                    std::cout << "Invalid choice.\n";
-                }
-            }
-            catch (const std::exception& error) {
-                std::cerr << "Operation failed: " << error.what() << '\n';
-            }
-
-        } while (choice != 0);
-
+static std::map<std::string, std::string> parseArgs(int argc, char* argv[]) {
+    std::map<std::string, std::string> args;
+    for (int i = 2; i < argc; i++) {
+        std::string arg = argv[i];
+        if (arg.rfind("--", 0) == 0 && i + 1 < argc) {
+            args[arg.substr(2)] = argv[++i];
+        }
     }
-    catch (const std::exception& error) {
-        std::cerr << "Application error: " << error.what() << '\n';
+    return args;
+}
+
+static std::string buildConnectionString() {
+    const char* host = std::getenv("DB_HOST");
+    const char* user = std::getenv("POSTGRES_USER");
+    const char* password = std::getenv("POSTGRES_PASSWORD");
+    const char* database = std::getenv("POSTGRES_DB");
+
+    return "host=" + std::string(host ? host : "localhost") +
+           " user=" + std::string(user ? user : "sis_user") +
+           " password=" + std::string(password ? password : "change_me") +
+           " dbname=" + std::string(database ? database : "sis_db");
+}
+
+int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        std::cerr << "Usage: ./sis <command> [options]\n";
+        std::cerr << "Commands: add, list, update, delete\n";
+        return 1;
+    }
+
+    std::string command = argv[1];
+    auto args = parseArgs(argc, argv);
+
+    try {
+        std::string connStr = buildConnectionString();
+        Database db(connStr);
+
+        if (command == "add") {
+            if (!args.count("id") || !args.count("name") ||
+                !args.count("surname") || !args.count("dept") ||
+                !args.count("email")) {
+                std::cerr << "Error: All fields required (--id --name --surname --dept --email)\n";
+                return 1;
+            }
+            Student s;
+            s.id = std::stoi(args["id"]);
+            s.name = args["name"];
+            s.surname = args["surname"];
+            s.dept = args["dept"];
+            s.email = args["email"];
+
+            if (!isValidEmail(s.email)) {
+                std::cerr << "Error: Invalid email format\n";
+                return 1;
+            }
+            db.addStudent(s);
+            std::cout << "Student added successfully.\n";
+        }
+        else if (command == "list") {
+            auto students = db.getStudents();
+            if (students.empty()) {
+                std::cout << "No students found.\n";
+                return 0;
+            }
+            std::cout << "ID | Name | Surname | Dept | Email\n";
+            std::cout << "----------------------------------------\n";
+            for (const auto& s : students) {
+                std::cout << s.id << " | " << s.name << " | " << s.surname
+                          << " | " << s.dept << " | " << s.email << "\n";
+            }
+        }
+        else if (command == "update") {
+            if (!args.count("id")) {
+                std::cerr << "Error: --id is required\n";
+                return 1;
+            }
+            Student s;
+            s.id = std::stoi(args["id"]);
+            s.name = args.count("name") ? args["name"] : "";
+            s.surname = args.count("surname") ? args["surname"] : "";
+            s.dept = args.count("dept") ? args["dept"] : "";
+            s.email = args.count("email") ? args["email"] : "";
+
+            if (!s.email.empty() && !isValidEmail(s.email)) {
+                std::cerr << "Error: Invalid email format\n";
+                return 1;
+            }
+            db.updateStudent(s);
+            std::cout << "Student updated.\n";
+        }
+        else if (command == "delete") {
+            if (!args.count("id")) {
+                std::cerr << "Error: --id is required\n";
+                return 1;
+            }
+            int id = std::stoi(args["id"]);
+            db.deleteStudent(id);
+            std::cout << "Student deleted.\n";
+        }
+        else {
+            std::cerr << "Unknown command: " << command << "\n";
+            return 1;
+        }
+    }
+    catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << "\n";
         return 1;
     }
 

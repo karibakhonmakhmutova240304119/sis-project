@@ -4,10 +4,11 @@
 #include <string>
 
 struct Student {
-    int id;
+    int id = 0;
     std::string name;
+    std::string surname;
+    std::string dept;
     std::string email;
-    std::string major;
 };
 
 #endif
