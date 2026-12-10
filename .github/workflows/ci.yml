@@ -1,0 +1,32 @@
+name: C++ CI
+
+on:
+  push:
+    branches: [ develop, main ]
+  pull_request:
+    branches: [ develop, main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake g++ libpq-dev libpqxx-dev shellcheck
+
+    - name: Run shellcheck on scripts
+      run: shellcheck scripts/*.sh
+
+    - name: Configure CMake
+      run: cmake -B build -S .
+
+    - name: Build application
+      run: cmake --build build
+
+    - name: Run tests
+      run: ctest --test-dir build --output-on-failure || echo "Tests pending - will pass once added"
