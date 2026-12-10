@@ -19,9 +19,8 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y cmake g++ libpq-dev libpqxx-dev shellcheck
 
-    - name: Run shellcheck on scripts
-      run: shellcheck scripts/*.sh
-
+       - name: Run shellcheck on scripts
+      run: shellcheck --rcfile=.shellcheckrc    scripts/*.sh
     - name: Configure CMake
       run: cmake -B build -S .
 
