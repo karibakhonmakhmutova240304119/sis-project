@@ -2,11 +2,20 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-set -a; source .env.example; [ -f .env ] && source .env; set +a
+set -a
+source .env
+set +a
 
-echo "== Containers =="
-docker ps -a --filter "name=$DB_CONTAINER" --format 'table {{.Names}}\t{{.Status}}'
-echo "== Network =="
-docker network ls --filter "name=$NETWORK_NAME" --format 'table {{.Name}}\t{{.Driver}}'
-echo "== Volume =="
-docker volume ls --filter "name=$VOLUME_NAME" --format 'table {{.Name}}\t{{.Driver}}'
+echo "=== SIS PROJECT STATUS ==="
+
+echo "Database container:"
+docker ps -a --filter "name=^/${DB_CONTAINER}$"
+
+echo "Application container:"
+docker ps -a --filter "name=^/${APP_CONTAINER}$"
+
+echo "Network:"
+docker network inspect "$NETWORK_NAME" --format '{{.Name}}' 2>/dev/null || echo "Not found"
+
+echo "Volume:"
+docker volume inspect "$VOLUME_NAME" --format '{{.Name}}' 2>/dev/null || echo "Not found"
