@@ -5,6 +5,7 @@ trap 'echo "start.sh failed" >&2' ERR
 cd "$(dirname "$0")/.."
 [ -f .env ] || cp .env.example .env
 set -a
+# shellcheck disable=SC1091
 source .env
 set +a
 
