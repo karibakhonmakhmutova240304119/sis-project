@@ -10,8 +10,8 @@ Everything runs in two Docker containers, orchestrated with Bash scripts (no Doc
 ## Links
 
 - GitHub: https://github.com/karibakhonmakhmutova240304119/sis-project
-- Docker Hub image: https://hub.docker.com/r/karibakhonmakhmutova240304119/sis-project-app
-  (`docker pull karibakhonmakhmutova240304119/sis-project-app:v1.0`)
+- Docker Hub image: https://hub.docker.com/r/karibahonmakhmutova240304119/sis-project-app
+  (`docker pull karibahonmakhmutova240304119/sis-project-app:v1.0`)
 
 ## Features
 
