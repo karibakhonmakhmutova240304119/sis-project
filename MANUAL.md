@@ -1,30 +1,67 @@
-\# User Manual
+# User Manual
 
+First start the system: `./scripts/start.sh`. After that use the `./sis` command from the project folder.
 
+## Commands
 
-\## Usage
+### Add a student — all five fields are required
 
-After running `./scripts/start.sh`, use the following CLI commands:
+```bash
+./sis add --id 1001 --name Ali --surname Yilmaz --dept CSE --email ali@school.edu
+```
 
+### List students
 
+```bash
+./sis list
+```
 
-\- \*\*Add student:\*\* `./sis add --id 1001 --name Ali --surname Yilmaz --dept CSE --email ali@school.edu`
+```
+ID | Name | Surname | Dept | Email
+----------------------------------------
+1001 | Ali | Yilmaz | CSE | ali@school.edu
+```
 
-\- \*\*List students:\*\* `./sis list`
+### Update a student — `--id` plus at least one field; other fields stay unchanged
 
-\- \*\*Update student:\*\* `./sis update --id 1001 --email new@school.edu`
+```bash
+./sis update --id 1001 --email ali.yilmaz@school.edu
+```
 
-\- \*\*Delete student:\*\* `./sis delete --id 1001`
+### Delete a student
 
+```bash
+./sis delete --id 1001
+```
 
+## Rules for the data
 
-\## Orchestration Scripts
+| Field | Rule |
+|---|---|
+| `--id` | positive whole number, unique |
+| `--name`, `--surname` | 1–100 characters |
+| `--dept` | 1–50 characters |
+| `--email` | valid format (`name@domain.tld`), unique |
 
-\- `./scripts/status.sh`: Check current container and network status.
+## Error messages
 
-\- `./scripts/stop.sh`: Stop containers gracefully.
+| Message | Meaning |
+|---|---|
+| `--id must be a positive whole number` | The ID is not a number or is 0 / negative. |
+| `Invalid email format` | The email is not valid. |
+| `a student with this ID or email already exists` | ID or email is already used. |
+| `Student not found` | No student with this ID (update / delete). |
+| `All fields required` | `add` is missing one of the five options. |
+| `cannot connect to the database` | PostgreSQL is not running — use `./scripts/status.sh`, then `./scripts/start.sh`. |
 
-\- `./scripts/reset.sh`: Wipe all data, volumes, and networks.
+Operations and errors are logged with a timestamp. The log lines appear in the terminal (stderr) when you run `./sis`.
 
-\- `./scripts/push.sh`: Push the application image to Docker Hub.
+## Scripts
 
+| Script | Purpose |
+|---|---|
+| `./scripts/start.sh` | Start everything (safe to run again). |
+| `./scripts/status.sh` | Show containers, network and volume. |
+| `./scripts/stop.sh` | Stop and remove containers and network. Data is kept. |
+| `./scripts/reset.sh` | Remove everything including the data volume. |
+| `./scripts/push.sh` | Push the image to Docker Hub (needs `docker login`). |
