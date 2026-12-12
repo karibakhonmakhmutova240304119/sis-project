@@ -50,7 +50,7 @@ Only to build and test **without Docker** (optional): a C++17 compiler (g++), CM
 The image is public on Docker Hub:
 
 ```bash
-docker pull karibakhonmakhmutova240304119/sis-project-app:v1.0
+docker pull karibahonmakhmutova240304119/sis-project-app:v1.0
 ```
 
 ## Build and test without Docker (optional)
