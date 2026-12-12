@@ -1,12 +1,14 @@
-﻿#include "database.hpp"
-#include <stdexcept>
-#include <iostream>
+#include "database.hpp"
+
 #include <chrono>
 #include <ctime>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
 
 static void logMessage(const std::string& level, const std::string& msg) {
-    auto now = std::chrono::system_clock::now();
-    auto time = std::chrono::system_clock::to_time_t(now);
+    const auto now = std::chrono::system_clock::now();
+    const auto time = std::chrono::system_clock::to_time_t(now);
     std::cerr << "[" << std::put_time(std::localtime(&time), "%Y-%m-%d %H:%M:%S")
               << "] [" << level << "] " << msg << std::endl;
 }
@@ -36,26 +38,27 @@ void Database::addStudent(const Student& student) {
         transaction.commit();
         logMessage("INFO", "Student added: id=" + std::to_string(student.id));
     } catch (const std::exception& e) {
-        logMessage("ERROR", std::string("Add failed: ") + e.what());
+        // The transaction is rolled back automatically when it goes out of scope.
+        logMessage("ERROR", std::string("Add failed (rolled back): ") + e.what());
         throw;
     }
 }
 
 std::vector<Student> Database::getStudents() {
     pqxx::work transaction(connection);
-    auto result = transaction.exec(
+    const auto result = transaction.exec(
         "SELECT id, name, surname, dept, email FROM students ORDER BY id"
     );
 
     std::vector<Student> students;
     for (const auto& row : result) {
-        students.push_back({
-            row["id"].as<int>(),
-            row["name"].as<std::string>(),
-            row["surname"].as<std::string>(),
-            row["dept"].as<std::string>(),
-            row["email"].as<std::string>()
-        });
+        Student s;
+        s.id = row["id"].as<int>();
+        s.name = row["name"].as<std::string>();
+        s.surname = row["surname"].as<std::string>();
+        s.dept = row["dept"].as<std::string>();
+        s.email = row["email"].as<std::string>();
+        students.push_back(s);
     }
     transaction.commit();
     return students;
@@ -64,8 +67,13 @@ std::vector<Student> Database::getStudents() {
 void Database::updateStudent(const Student& student) {
     try {
         pqxx::work transaction(connection);
-        auto result = transaction.exec_params(
-            "UPDATE students SET name=$1, surname=$2, dept=$3, email=$4 WHERE id=$5",
+        const auto result = transaction.exec_params(
+            "UPDATE students SET "
+            "name = COALESCE(NULLIF($1::text, ''), name), "
+            "surname = COALESCE(NULLIF($2::text, ''), surname), "
+            "dept = COALESCE(NULLIF($3::text, ''), dept), "
+            "email = COALESCE(NULLIF($4::text, ''), email) "
+            "WHERE id = $5",
             student.name, student.surname, student.dept, student.email, student.id
         );
         if (result.affected_rows() == 0) {
@@ -74,7 +82,7 @@ void Database::updateStudent(const Student& student) {
         transaction.commit();
         logMessage("INFO", "Student updated: id=" + std::to_string(student.id));
     } catch (const std::exception& e) {
-        logMessage("ERROR", std::string("Update failed: ") + e.what());
+        logMessage("ERROR", std::string("Update failed (rolled back): ") + e.what());
         throw;
     }
 }
@@ -82,14 +90,14 @@ void Database::updateStudent(const Student& student) {
 void Database::deleteStudent(int id) {
     try {
         pqxx::work transaction(connection);
-        auto result = transaction.exec_params("DELETE FROM students WHERE id=$1", id);
+        const auto result = transaction.exec_params("DELETE FROM students WHERE id = $1", id);
         if (result.affected_rows() == 0) {
             throw std::runtime_error("Student not found");
         }
         transaction.commit();
         logMessage("INFO", "Student deleted: id=" + std::to_string(id));
     } catch (const std::exception& e) {
-        logMessage("ERROR", std::string("Delete failed: ") + e.what());
+        logMessage("ERROR", std::string("Delete failed (rolled back): ") + e.what());
         throw;
     }
 }
