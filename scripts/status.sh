@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
+# Shows the state of containers, network and volume.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+[ -f .env ] || cp .env.example .env
 set -a
-# shellcheck disable=SC1091
 source .env
 set +a
 

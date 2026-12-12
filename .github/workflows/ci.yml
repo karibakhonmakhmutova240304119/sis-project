@@ -1,31 +1,63 @@
-name: C++ CI
+name: CI
 
 on:
   push:
-    branches: [ develop, main ]
+    branches: [develop, main]
   pull_request:
-    branches: [ develop, main ]
+    branches: [develop, main]
 
 jobs:
+  # Build and tests run inside ubuntu:24.04 - the same system as the Dockerfile,
+  # so the tests use the same libraries as the real application.
   build-and-test:
     runs-on: ubuntu-latest
+    container: ubuntu:24.04
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sis_user
+          POSTGRES_PASSWORD: change_me
+          POSTGRES_DB: sis_db
+        options: >-
+          --health-cmd "pg_isready -U sis_user -d sis_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: postgres
+      POSTGRES_USER: sis_user
+      POSTGRES_PASSWORD: change_me
+      POSTGRES_DB: sis_db
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Install dependencies
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y cmake g++ libpq-dev libpqxx-dev shellcheck
+      - name: Install dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y cmake g++ make pkg-config libpqxx-dev shellcheck
 
-       - name: Run shellcheck on scripts
-      run: shellcheck --rcfile=.shellcheckrc    scripts/*.sh
-    - name: Configure CMake
-      run: cmake -B build -S .
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh sis
 
-    - name: Build application
-      run: cmake --build build
+      - name: Configure
+        run: cmake -S . -B build
 
-    - name: Run tests
-      run: ctest --test-dir build --output-on-failure || echo "Tests pending - will pass once added"
+      - name: Build
+        run: cmake --build build
+
+      - name: Run unit and integration tests
+        run: ctest --test-dir build --output-on-failure
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t sis-project-app:ci .
