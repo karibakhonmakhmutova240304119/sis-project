@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Runs the SIS command line application inside the running container.
+# Example: ./sis add --id 1001 --name Ali --surname Yilmaz --dept CSE --email ali@school.edu
+set -euo pipefail
+
+cd "$(dirname "$0")"
+[ -f .env ] || cp .env.example .env
+set -a
+source .env
+set +a
+
+if ! docker ps --format '{{.Names}}' | grep -qx "$APP_CONTAINER"; then
+    echo "The application container is not running. Run ./scripts/start.sh first." >&2
+    exit 1
+fi
+
+exec docker exec "$APP_CONTAINER" sis "$@"
